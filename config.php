@@ -33,7 +33,7 @@ date_default_timezone_set('Asia/Bangkok');
 $host = 'localhost';
 $dbname = 'dormitory_system';
 $username = 'root';
-$password = '';
+$password = '4127';
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
