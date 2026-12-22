@@ -1,0 +1,6 @@
+# Secrets
+slip_config.php
+
+# User-uploaded files (payment slips, documents, repair images)
+uploads/*
+!uploads/.htaccess

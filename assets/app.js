@@ -1,0 +1,362 @@
+// ลูกเล่นกลางของทุกหน้า: โหมดมืด ซูมสลิป พลุกระดาษ และอัปเดตข้อมูลอัตโนมัติ
+(() => {
+    const root = document.documentElement;
+    const systemDark = matchMedia('(prefers-color-scheme: dark)');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    /* ---------- เพิ่งออกจากระบบ ---------- */
+    // คลุมจอขาวไว้ก่อนวาดหน้า แล้ว scene.js เล่นฉากถอยออกจากตึก
+    if (new URLSearchParams(location.search).has('out')) {
+        history.replaceState(null, '', location.pathname); // รีเฟรชแล้วไม่เล่นซ้ำ
+        if (!calm.matches && matchMedia('(min-width: 861px)').matches) root.classList.add('is-leaving');
+    }
+
+    /* ---------- โหมดมืด ---------- */
+    // ถ้ายังไม่เคยกดเลือก จะใช้ตามการตั้งค่าของเครื่อง
+    const savedTheme = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+    const isDark = () => root.dataset.theme === 'dark';
+
+    function applyTheme() {
+        root.dataset.theme = savedTheme() || (systemDark.matches ? 'dark' : 'light');
+        document.querySelector('.theme-toggle')?.setAttribute('aria-pressed', isDark());
+    }
+    applyTheme(); // ทำก่อนวาดหน้า หน้าจอจะได้ไม่แวบขาว
+    systemDark.addEventListener('change', applyTheme);
+    addEventListener('storage', applyTheme);
+    addEventListener('pageshow', applyTheme);
+
+    function addThemeToggle() {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'theme-toggle';
+        button.title = 'สลับโหมดมืด';
+        button.setAttribute('aria-label', 'โหมดมืด');
+        button.innerHTML = '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'
+            + '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>';
+        button.addEventListener('click', () => {
+            const next = isDark() ? 'light' : 'dark';
+            const change = () => {
+                try { localStorage.setItem('theme', next); } catch {}
+                applyTheme();
+                root.dataset.theme = next;
+                button.setAttribute('aria-pressed', next === 'dark');
+            };
+            if (document.startViewTransition && !calm.matches) document.startViewTransition(change);
+            else change();
+        });
+        const logout = document.querySelector('.nav-links .btn-logout');
+        if (logout) logout.before(button);
+        else document.body.append(button);
+        applyTheme();
+    }
+
+    /* ---------- ซูมสลิป ---------- */
+    let viewer;
+
+    // ขยับรูปจากตำแหน่งที่กด ไปยังตำแหน่งเต็มจอ
+    function flight(image, source) {
+        const from = source.getBoundingClientRect(), to = image.getBoundingClientRect();
+        if (!from.width || !to.width) return { opacity: 0 };
+        const x = from.left + from.width / 2 - to.left - to.width / 2;
+        const y = from.top + from.height / 2 - to.top - to.height / 2;
+        return { transform: `translate(${x}px, ${y}px) scale(${Math.max(from.width / to.width, 0.05)})`, opacity: 0.3 };
+    }
+
+    function openSlip(url, source) {
+        if (!viewer) {
+            viewer = document.createElement('dialog');
+            viewer.className = 'slip-viewer';
+            viewer.setAttribute('aria-label', 'รูปขนาดเต็ม');
+            viewer.innerHTML = '<button type="button" class="slip-close" aria-label="ปิด">✕</button><img alt="รูปขนาดเต็ม"><p hidden>เปิดรูปไม่ได้</p>';
+            viewer.addEventListener('click', e => { if (e.target.tagName !== 'IMG') closeSlip(); });
+            viewer.addEventListener('cancel', e => { e.preventDefault(); closeSlip(); });
+            document.body.append(viewer);
+        }
+        const image = viewer.querySelector('img'), message = viewer.querySelector('p');
+        viewer.source = source;
+        image.hidden = false;
+        message.hidden = true;
+        image.onload = () => { if (!calm.matches) image.animate([flight(image, source), {}], { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); };
+        image.onerror = () => { image.hidden = true; message.hidden = false; };
+        image.removeAttribute('src');
+        viewer.classList.remove('closing');
+        viewer.showModal();
+        image.src = url;
+    }
+
+    function closeSlip() {
+        if (!viewer.open || viewer.classList.contains('closing')) return;
+        const image = viewer.querySelector('img');
+        if (calm.matches || image.hidden) return viewer.close();
+        viewer.classList.add('closing');
+        image.animate([{}, flight(image, viewer.source)], { duration: 240, easing: 'ease-in', fill: 'forwards' }).onfinish = e => {
+            viewer.close();
+            viewer.classList.remove('closing');
+            e.target.cancel();
+        };
+    }
+
+    document.addEventListener('click', e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // ยังเปิดแท็บใหม่ได้ตามปกติ
+        const link = e.target.closest('a[href^="slip_image.php"], a[href^="repair_image.php"]');
+        const preview = e.target.closest('.slip-preview') || e.target.closest('.slip-zoom')?.closest('form').querySelector('.slip-preview');
+        if (!link && !preview) return;
+        e.preventDefault();
+        if (link) openSlip(link.href, link.querySelector('img') || link);
+        else openSlip(preview.src, preview);
+    });
+
+    /* ---------- พลุกระดาษ ---------- */
+    function confetti(origin) {
+        if (calm.matches) return;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'confetti';
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = innerWidth * ratio;
+        canvas.height = innerHeight * ratio;
+        document.body.append(canvas);
+        const pen = canvas.getContext('2d');
+        pen.scale(ratio, ratio);
+
+        const box = origin.getBoundingClientRect();
+        const colors = ['#8b5cf6', '#c026d3', '#ec4899', '#fbbf24', '#34d399'];
+        const pieces = Array.from({ length: 90 }, (_, i) => {
+            const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, speed = 260 + Math.random() * 420;
+            return { x: box.left + box.width / 2, y: box.top + box.height / 2, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                w: 6 + Math.random() * 5, h: 4 + Math.random() * 4, turn: Math.random() * 6, spin: (Math.random() - 0.5) * 14, color: colors[i % colors.length] };
+        });
+        const start = performance.now(), life = 2200;
+        let last = start;
+        (function frame(now) {
+            const step = Math.min(Math.max(now - last, 0) / 1000, 0.04), age = now - start;
+            last = now;
+            pen.clearRect(0, 0, innerWidth, innerHeight);
+            pen.globalAlpha = Math.max(0, Math.min(1, (life - age) / 600));
+            for (const p of pieces) {
+                p.vx *= 1 - 1.4 * step;
+                p.vy = p.vy * (1 - 1.4 * step) + 900 * step;
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.turn += p.spin * step;
+                pen.save();
+                pen.translate(p.x, p.y);
+                pen.rotate(p.turn);
+                pen.scale(1, Math.cos(p.turn * 1.7));
+                pen.fillStyle = p.color;
+                pen.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                pen.restore();
+            }
+            if (age < life) requestAnimationFrame(frame);
+            else canvas.remove();
+        })(start);
+    }
+
+    /* ---------- กล่องถามยืนยัน ---------- */
+    // ใส่ data-confirm ที่ปุ่ม ฟอร์ม หรือลิงก์ บรรทัดแรกเป็นคำถาม บรรทัดต่อไปเป็นคำอธิบาย
+    let askBox, asking = false;
+
+    function ask(message, { ok = 'ยืนยัน', danger = false, cancel = true } = {}) {
+        if (!askBox) {
+            askBox = document.createElement('dialog');
+            askBox.className = 'ask';
+            askBox.setAttribute('role', 'alertdialog');
+            askBox.setAttribute('aria-labelledby', 'ask_title');
+            askBox.setAttribute('aria-describedby', 'ask_note');
+            askBox.innerHTML = '<div class="ask-body"><span class="ask-icon" aria-hidden="true"></span><h2 id="ask_title"></h2><p id="ask_note"></p>'
+                + '<div class="ask-buttons"><button type="button" class="btn-secondary">ไม่ใช่</button><button type="button" class="ask-ok"></button></div></div>';
+            const [no, yes] = askBox.querySelectorAll('button');
+            no.addEventListener('click', () => askBox.close());
+            yes.addEventListener('click', () => askBox.close('ok'));
+            askBox.addEventListener('click', event => { if (event.target === askBox) askBox.close(); }); // กดพื้นที่นอกกล่อง
+            document.body.append(askBox);
+        }
+        if (asking) return Promise.resolve(false);
+        asking = true;
+        const [title, ...note] = message.split('\n');
+        const [no, yes] = askBox.querySelectorAll('button');
+        askBox.querySelector('h2').textContent = title;
+        askBox.querySelector('p').textContent = note.join(' ');
+        askBox.querySelector('.ask-icon').textContent = cancel && !danger ? '?' : '!';
+        askBox.classList.toggle('is-danger', danger);
+        no.hidden = !cancel;
+        yes.textContent = ok;
+        yes.className = 'ask-ok ' + (danger ? 'btn-danger' : 'btn-primary');
+        askBox.returnValue = '';
+        askBox.showModal();
+        (danger ? no : yes).focus(); // เรื่องลบ ให้กด Enter แล้วไม่ลบ
+        return new Promise(resolve => askBox.addEventListener('close', () => {
+            asking = false;
+            resolve(askBox.returnValue === 'ok');
+        }, { once: true }));
+    }
+    window.ask = ask;
+    window.tell = message => ask(message, { ok: 'ตกลง', cancel: false });
+
+    // คำบนปุ่มยืนยันใช้คำเดียวกับปุ่มที่กดมา
+    const askFor = (source, message) => ask(message, {
+        ok: source?.dataset.ok || source?.textContent.trim() || 'ยืนยัน',
+        danger: !!source?.matches('.btn-delete, .btn-danger, .btn-reject'),
+    });
+
+    document.addEventListener('click', async event => {
+        const link = event.target.closest('a[data-confirm]');
+        if (!link) return;
+        event.preventDefault();
+        if (await askFor(link, link.dataset.confirm)) location.href = link.href;
+    });
+
+    /* ---------- เซ็นชื่อ ---------- */
+    function startSign() {
+        const box = document.getElementById('sign_box');
+        if (!box) return;
+        const form = box.querySelector('form'), canvas = box.querySelector('canvas'), note = box.querySelector('.sign-error'), pen = canvas.getContext('2d');
+        let lines = [], saving = false;
+
+        function draw() {
+            pen.clearRect(0, 0, canvas.width, canvas.height);
+            pen.strokeStyle = pen.fillStyle = '#1b2a7a';
+            pen.lineWidth = 7;
+            pen.lineCap = pen.lineJoin = 'round';
+            for (const line of lines) {
+                pen.beginPath();
+                if (line.length === 1) { pen.arc(...line[0], 4, 0, 7); pen.fill(); continue; } // จุด
+                pen.moveTo(...line[0]);
+                for (let i = 1; i < line.length - 1; i++) pen.quadraticCurveTo(...line[i], (line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
+                pen.lineTo(...line.at(-1));
+                pen.stroke();
+            }
+        }
+        function clear() { lines = []; note.textContent = ''; draw(); }
+        const point = event => {
+            const area = canvas.getBoundingClientRect();
+            return [(event.clientX - area.left) * canvas.width / area.width, (event.clientY - area.top) * canvas.height / area.height];
+        };
+        // ตัดขอบว่างออก ลายเซ็นจะได้ใหญ่พอดีช่อง
+        function picture() {
+            const xs = lines.flat().map(p => p[0]), ys = lines.flat().map(p => p[1]), pad = 8;
+            const left = Math.max(0, Math.min(...xs) - pad), top = Math.max(0, Math.min(...ys) - pad);
+            const cut = document.createElement('canvas');
+            cut.width = Math.ceil(Math.min(canvas.width, Math.max(...xs) + pad) - left);
+            cut.height = Math.ceil(Math.min(canvas.height, Math.max(...ys) + pad) - top);
+            cut.getContext('2d').drawImage(canvas, -left, -top);
+            return cut.toDataURL('image/png');
+        }
+        const drawn = () => lines.reduce((sum, line) => sum + line.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0), 0);
+
+        let current = null;
+        canvas.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button) return;
+            event.preventDefault();
+            canvas.setPointerCapture(event.pointerId);
+            note.textContent = '';
+            lines.push(current = [point(event)]);
+            draw();
+        });
+        canvas.addEventListener('pointermove', event => {
+            if (!current || !event.isPrimary) return;
+            current.push(point(event));
+            draw();
+        });
+        for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, () => { current = null; });
+
+        document.addEventListener('click', event => { if (event.target.closest('[data-sign-open]')) { clear(); box.showModal(); } });
+        box.querySelector('[data-sign-clear]').addEventListener('click', clear);
+        box.querySelector('[data-sign-close]').addEventListener('click', () => box.close());
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (saving) return;
+            if (drawn() < 200) { note.textContent = 'กรุณาเซ็นชื่อในกรอบก่อน'; return; }
+            saving = true;
+            const image = picture(), data = new FormData(form);
+            data.set('signature', image);
+            try {
+                const { error } = await (await fetch(location.href, { method: 'POST', body: data })).json();
+                if (error) note.textContent = error;
+                else {
+                    // หน้าแอดมินไม่โหลดใหม่ วันที่และไฟล์ที่เลือกไว้จะได้ไม่หาย
+                    const shown = document.querySelector('[data-sign-img]');
+                    if (!shown) return location.reload();
+                    shown.src = image;
+                    shown.hidden = false;
+                    document.querySelector('[data-sign-open]').textContent = 'เปลี่ยนลายเซ็น';
+                    box.close();
+                }
+            } catch { note.textContent = 'บันทึกไม่สำเร็จ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง'; }
+            saving = false;
+        });
+    }
+
+    /* ---------- อัปเดตข้อมูลอัตโนมัติ ---------- */
+    // ดึงหน้าเดิมใหม่ทุก 5 วินาที แล้วเปลี่ยนเฉพาะกล่องที่มี data-live และเนื้อหาเปลี่ยนจริง
+    const LIVE_EVERY = 5000;
+    const LIVE_HIDDEN = 60000; // ตอนเปิดแท็บอื่นอยู่ ดึงนาทีละครั้งพอให้ตัวเลขที่ชื่อแท็บใหม่อยู่เสมอ
+
+    function startLive() {
+        const shown = new Map([...document.querySelectorAll('[data-live]')].map(box => [box.dataset.live, box.innerHTML]));
+        if (!shown.size) return;
+        let timer, busy = false, stopped = false;
+
+        async function update() {
+            if (busy || stopped) return;
+            clearTimeout(timer);
+            busy = true;
+            try {
+                const response = await fetch(location.href, { headers: { 'X-Live': '1' }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
+                if (response.status === 401) return location.reload(); // บัญชีถูกปิด
+                if (response.redirected) stopped = true; // ออกจากระบบไปแล้ว
+                else if (response.ok && !asking) { // กำลังถามยืนยันอยู่ อย่าเพิ่งเปลี่ยนปุ่มที่กดมา
+                    const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    for (const box of document.querySelectorAll('[data-live]')) {
+                        const html = fresh.querySelector(`[data-live="${box.dataset.live}"]`)?.innerHTML;
+                        if (html === undefined || html === shown.get(box.dataset.live)) continue;
+                        shown.set(box.dataset.live, html);
+                        const top = box.querySelector('.scroll-box')?.scrollTop;
+                        box.innerHTML = html;
+                        if (top) box.querySelector('.scroll-box')?.scrollTo(0, top); // เลื่อนดูอยู่ ให้อยู่ที่เดิม
+                    }
+                    if (fresh.title && fresh.title !== document.title) document.title = fresh.title;
+                }
+            } catch { /* เน็ตสะดุด ลองใหม่รอบหน้า */ }
+            busy = false;
+            if (!stopped) timer = setTimeout(update, document.hidden ? LIVE_HIDDEN : LIVE_EVERY);
+        }
+
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
+        addEventListener('pageshow', event => { if (event.persisted) { busy = false; update(); } }); // กดย้อนกลับมา
+        if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') update();
+        else timer = setTimeout(update, LIVE_EVERY);
+    }
+
+    // กดปุ่มบันทึกรัวๆ ให้ส่งฟอร์มแค่ครั้งเดียว
+    const sent = new Set();
+    const agreed = new Set(); // ฟอร์มที่เพิ่งกดยืนยัน
+    document.addEventListener('submit', event => {
+        const form = event.target, button = event.submitter;
+        if (event.defaultPrevented) return;
+        const message = button?.dataset.confirm || form.dataset.confirm;
+        if (message && !agreed.has(form)) {
+            event.preventDefault();
+            askFor(button, message).then(yes => {
+                if (!yes) return;
+                agreed.add(form);
+                form.requestSubmit(button);
+                agreed.delete(form);
+            });
+            return;
+        }
+        if (form.method !== 'post') return;
+        if (sent.has(form)) return event.preventDefault();
+        sent.add(form);
+        setTimeout(() => sent.delete(form), 15000); // เน็ตหลุดหรือกดหยุดโหลด ให้ลองใหม่ได้
+    });
+    addEventListener('pageshow', () => sent.clear()); // กดย้อนกลับมาแก้แล้วส่งใหม่ได้
+
+    document.addEventListener('DOMContentLoaded', () => {
+        addThemeToggle();
+        startLive();
+        startSign();
+        const paid = document.querySelector('[data-confetti]');
+        if (paid) setTimeout(() => confetti(paid), 350);
+    });
+})();
