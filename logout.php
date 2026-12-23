@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 
+forgetLogin(); // ลืมเครื่องนี้ และหยุดส่งแจ้งเตือนมาที่เครื่องนี้
 $_SESSION = [];
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();

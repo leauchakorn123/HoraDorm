@@ -19,6 +19,7 @@ if (array_filter($announcements, fn($a) => $a['IsNew'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ประกาศ | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

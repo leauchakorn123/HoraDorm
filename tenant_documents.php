@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireTenant();
 
 $contract = sentContract($pdo, $_SESSION['user_id']);
@@ -12,7 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signature'])) {
     if (!isSignature($_POST['signature'])) signatureReply('ลายเซ็นไม่ถูกต้อง กรุณาเซ็นใหม่');
     $stmt = $pdo->prepare("UPDATE rental_contracts SET TenantSignature = ?, TenantSignedAt = NOW(), SignedText = ?, UpdatedAt = UpdatedAt WHERE UserID = ? AND TenantSignature IS NULL AND UpdatedAt = ?");
     $stmt->execute([$_POST['signature'], $contract['ContractText'], $_SESSION['user_id'], $contract['UpdatedAt']]);
-    signatureReply($stmt->rowCount() ? '' : 'สัญญานี้เซ็นไปแล้ว หรือมีการแก้ไข กรุณาโหลดหน้าใหม่');
+    if (!$stmt->rowCount()) signatureReply('สัญญานี้เซ็นไปแล้ว หรือมีการแก้ไข กรุณาโหลดหน้าใหม่');
+    $owner = tenantOwner($pdo, $_SESSION['user_id']);
+    if ($owner) notifyOwner($pdo, $owner['AdminID'], 'ผู้เช่าเซ็นสัญญาแล้ว ห้อง ' . $owner['Username'], 'ส่งสัญญาฉบับที่มีลายเซ็นทั้งสองฝ่ายให้ผู้เช่า', "documents.php?branch_id={$owner['BranchID']}&user_id={$_SESSION['user_id']}", 'sign');
+    signatureReply();
 }
 
 $stmt = $pdo->prepare("SELECT * FROM documents WHERE UserID = ? ORDER BY DocumentID DESC");
@@ -29,6 +33,7 @@ if ($documents) $pdo->prepare("UPDATE users SET SeenDocumentID = ? WHERE UserID 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เอกสารของฉัน | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

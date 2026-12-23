@@ -1,7 +1,9 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireAdmin();
+pushJobsIfDue($pdo); // ประกาศที่ตั้งเวลาไว้ และเตือนบิลใกล้ครบกำหนด ถ้าโฮสต์ไม่ได้ตั้ง cron
 
 // เลือกสาขาที่จะเข้าไปจัดการ
 if (isset($_GET['select'])) {
@@ -59,6 +61,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= titleCount(array_sum(array_map($todoOf, $branches))) ?>เลือกสาขา | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead(true) ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

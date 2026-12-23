@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 require 'slip_check.php';
 requireAdmin();
 
@@ -109,6 +110,7 @@ function saveBill($pdo, $branch, $tenant, $roomNumber, $meterByMonth, $editBill,
         'CommonFee' => $money['common_fee'], 'InternetFee' => $money['internet_fee'],
         'OtherFee' => $otherFee, 'OtherFeeItems' => $items ? json_encode($items, JSON_UNESCAPED_UNICODE) : null, 'Penalty' => $money['penalty'],
         'LateFeeRate' => $money['late_fee'], 'LateFeeDaily' => ($_POST['late_type'] ?? '') === 'daily' ? 1 : 0, 'LateFee' => 0, 'TotalAmount' => $total,
+        'Reminded' => 0, // วันครบกำหนดอาจเปลี่ยน เตือนใหม่ได้
     ];
 
     try {
@@ -133,6 +135,8 @@ function saveBill($pdo, $branch, $tenant, $roomNumber, $meterByMonth, $editBill,
         return 'บันทึกบิลไม่สำเร็จ กรุณาลองใหม่';
     }
     $_SESSION['flash_success'] = ($editBill ? 'แก้ไขบิล' : 'สร้างบิล') . 'ห้อง ' . $tenant['Username'] . ' เดือน' . thaiMonth($month) . ' แล้ว ยอดรวม ' . baht($total) . ' บาท';
+    notifyTenants($pdo, $tenant['UserID'], ($editBill ? 'แก้ไขบิลเดือน' : 'บิลเดือน') . thaiMonth($month) . ($editBill ? '' : ' มาแล้ว'),
+        ($editBill ? 'ยอดใหม่ ' : 'ยอด ') . baht($total) . ' บาท' . ($dueDate ? ' ครบกำหนด ' . thaiDate($dueDate) : ''), 'tenant_bills.php', 'bill');
     return '';
 }
 
@@ -171,6 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tenant && isset($_POST['delete_bil
     if (autoCheckSlip($pdo, (int)$_POST['recheck_slip'], $tenant['UserID'])) {
         $_SESSION['flash_success'] = 'ตรวจสลิปกับธนาคารผ่านแล้ว บิลนี้ชำระเรียบร้อย';
         $_SESSION['flash_confetti'] = true;
+        notifyTenants($pdo, $tenant['UserID'], 'ชำระเงินเรียบร้อย', 'ระบบตรวจสลิปกับธนาคารผ่านแล้ว', 'tenant_bills.php', 'slip');
         redirect("billing.php?branch_id=$branchId&user_id=" . $tenant['UserID']);
     }
     $error = 'ยังยืนยันอัตโนมัติไม่ได้ ถ้าจะตรวจอีกครั้ง กรุณารออย่างน้อย 1 นาที';
@@ -189,6 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tenant && isset($_POST['delete_bil
         }
         $pdo->commit();
         if (!$error) {
+            notifyTenants($pdo, $tenant['UserID'], $approved ? 'หอพักยืนยันการชำระเงินแล้ว' : 'สลิปไม่ผ่านการตรวจ', $approved ? 'บิลนี้ชำระเรียบร้อย ขอบคุณที่ชำระตรงเวลา' : 'กรุณาตรวจสอบยอดเงินและบัญชีปลายทาง แล้วส่งสลิปใหม่', 'tenant_bills.php', 'slip');
             $_SESSION['flash_success'] = $success;
             if ($approved) $_SESSION['flash_confetti'] = true;
             redirect("billing.php?branch_id=$branchId&user_id=" . $tenant['UserID']);
@@ -253,6 +259,7 @@ if ($tenant) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>สร้างบิล<?= $tenant ? 'ห้อง ' . htmlspecialchars($roomLabel) : '' ?> | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

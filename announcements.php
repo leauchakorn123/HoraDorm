@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireAdmin();
 
 $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : 0;
@@ -51,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $later = $time && $time->getTimestamp() > time();
         $pdo->prepare("INSERT INTO announcements (BranchID, UserID, Title, Content, PublishAt) VALUES (?, ?, ?, ?, COALESCE(?, NOW()))")
             ->execute([$branchId, $target === 'all' ? null : $room['UserID'], $title, $content, $later ? $time->format('Y-m-d H:i:s') : null]);
+        if (!$later) notifyAnnouncement($pdo, (int)$pdo->lastInsertId()); // ที่ตั้งเวลาไว้ ส่งตอนถึงเวลา
         $to = $target === 'all' ? 'ผู้เช่าทั้งสาขา' : 'ห้อง ' . $room['Username'];
         $_SESSION['flash_success'] = $later ? "ตั้งเวลาส่งประกาศถึง{$to}แล้ว จะแสดงวันที่ " . newsTime($publish) : "ส่งประกาศถึง{$to}แล้ว";
         redirect($pageUrl);
@@ -69,6 +71,7 @@ $chosen = $_POST['target'] ?? ($tenant['UserID'] ?? 'all');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ประกาศ | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

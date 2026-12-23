@@ -19,8 +19,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (password_verify($new, $user['PasswordHash'])) $error = 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม';
     elseif (phoneDigits($new) !== '' && phoneDigits($new) === phoneDigits($user['Phone'])) $error = 'ห้ามใช้เบอร์โทรศัพท์เป็นรหัสผ่าน เพราะคนอื่นเดาได้';
     else {
-        $pdo->prepare("UPDATE users SET PasswordHash = ?, MustChangePassword = 0 WHERE UserID = ?")->execute([password_hash($new, PASSWORD_DEFAULT), $_SESSION['user_id']]);
+        $hash = password_hash($new, PASSWORD_DEFAULT);
+        $pdo->prepare("UPDATE users SET PasswordHash = ?, MustChangePassword = 0 WHERE UserID = ?")->execute([$hash, $_SESSION['user_id']]);
         session_regenerate_id(true);
+        // เครื่องอื่นที่ล็อกอินด้วยรหัสเดิมจะออกจากระบบเอง เครื่องนี้ใช้ต่อได้ และจำไว้ถ้าเลือกไว้ตอนล็อกอิน
+        $_SESSION['pass_stamp'] = passStamp($hash);
+        if (!empty($_SESSION['remember_wanted']) || isset($_COOKIE[REMEMBER_COOKIE])) rememberDevice();
         $_SESSION['flash_success'] = 'เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าเข้าสู่ระบบด้วยรหัสใหม่';
         redirect('tenant_dashboard.php');
     }
@@ -33,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เปลี่ยนรหัสผ่าน | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

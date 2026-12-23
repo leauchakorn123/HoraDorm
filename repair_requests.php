@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireAdmin();
 
 $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : 0;
@@ -27,6 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("UPDATE repair_requests SET Status = ? WHERE RepairID = ? AND BranchID = ? AND Status IN (" . implode(',', array_fill(0, count($from), '?')) . ")");
             $stmt->execute([$status, (int)$_POST['repair_id'], $branchId, ...$from]);
             $changed = $stmt->rowCount();
+        }
+        if ($changed) {
+            $stmt = $pdo->prepare("SELECT RepairID, UserID, Category, Detail FROM repair_requests WHERE RepairID = ?");
+            $stmt->execute([(int)$_POST['repair_id']]);
+            $repair = $stmt->fetch();
+            if ($repair && $repair['UserID']) notifyTenants($pdo, $repair['UserID'], 'แจ้งซ่อม: ' . REPAIR_STATUS[$status][1], trim(($repair['Category'] ?? '') . ' · ' . preg_replace('/\s+/u', ' ', $repair['Detail']), ' ·'), 'tenant_repairs.php', 'repair-' . $repair['RepairID']);
         }
         if ($changed) $_SESSION['flash_success'] = 'เปลี่ยนสถานะเป็น "' . REPAIR_STATUS[$status][1] . '" แล้ว';
         else $_SESSION['flash_error'] = 'สถานะของเรื่องนี้ถูกเปลี่ยนไปก่อนแล้ว กรุณาตรวจสอบอีกครั้ง';
@@ -55,6 +62,7 @@ $selectedId = (int)($_POST['user_id'] ?? $tenant['UserID'] ?? 0);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>แจ้งซ่อม | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

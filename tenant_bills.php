@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 require 'slip_check.php';
 requireTenant();
 updateLateFees($pdo);
@@ -67,10 +68,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (autoCheckSlip($pdo, $paymentId, $tenant['UserID'])) {
         $_SESSION['flash_success'] = 'ตรวจสลิปผ่านแล้ว บิลนี้ชำระเรียบร้อย';
         $_SESSION['flash_confetti'] = true;
+        notifySlip($pdo, $paymentId, true);
     } elseif ($recheck) {
         $_SESSION['flash_error'] = 'ยังยืนยันอัตโนมัติไม่ได้ ถ้าจะตรวจอีกครั้ง กรุณารออย่างน้อย 1 นาที';
     } else {
         $_SESSION['flash_success'] = 'ส่งสลิปแล้ว รอหอพักตรวจสอบ';
+        notifySlip($pdo, $paymentId, false);
     }
     redirect('tenant_bills.php');
 }
@@ -115,6 +118,7 @@ $latestMeter = $meterHistory[0] ?? null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>บิลและมิเตอร์ของฉัน | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

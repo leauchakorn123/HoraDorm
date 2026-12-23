@@ -587,6 +587,13 @@ a.menu-item:hover .icon, a.menu-card:hover .icon { transform: rotate(-8deg) scal
 .rank-value { font-size: 14px; font-variant-numeric: tabular-nums; }
 .report-more summary { cursor: pointer; color: var(--brand-700); font-weight: 500; }
 .report-more .table-responsive { margin-top: 12px; }
+/* กล่องชวนเปิดแจ้งเตือน (assets/app.js) */
+.push-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border: 1px solid var(--line); border-left: 4px solid var(--brand-700); border-radius: var(--radius); background: var(--surface); }
+.push-text { flex: 1 1 260px; min-width: 0; }
+.push-text p { margin-top: 2px; color: var(--muted); font-size: 14px; }
+.push-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.push-actions button { padding: 9px 16px; }
+.remember-line { margin: -4px 0 18px; font-weight: 400; font-size: 14px; color: var(--muted); }
 .grid-2:has(.report-more[open]) { align-items: start; }
 /* ตารางยาว เลื่อนดูในกรอบ หัวตารางค้างไว้ */
 .scroll-box { max-height: min(460px, 60vh); overflow-y: auto; }

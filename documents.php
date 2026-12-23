@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireAdmin();
 
 $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : 0;
@@ -105,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tenant) {
             if ($isDraft) deleteDocumentFiles([draftFile($tenant['UserID'])]);
             $_SESSION['flash_success'] = implode(' และ', $messages);
             if ($datesOnly) $_SESSION['flash_dates'] = true;
+            if ($hasFile) notifyTenants($pdo, $tenant['UserID'], $isContract ? 'สัญญาเช่ามาแล้ว' : 'เอกสารใหม่จากหอพัก', $isContract ? 'อ่านสัญญาและเซ็นชื่อได้ในหน้าเอกสารของฉัน' : $_POST['doc_type'] . ': ' . $file['name'], 'tenant_documents.php', 'doc');
             redirect($pageUrl); // กันส่งไฟล์ซ้ำเมื่อกดรีเฟรช
         } catch (Exception $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -141,6 +143,7 @@ if (!$tenant) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>จัดการเอกสาร | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

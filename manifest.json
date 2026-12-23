@@ -1,0 +1,16 @@
+{
+    "name": "HoraDorm ระบบจัดการหอพัก",
+    "short_name": "HoraDorm",
+    "description": "ดูบิล ส่งสลิป แจ้งซ่อม และรับแจ้งเตือนจากหอพัก",
+    "lang": "th",
+    "start_url": "login.php",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#faf7ff",
+    "theme_color": "#6d28d9",
+    "icons": [
+        { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

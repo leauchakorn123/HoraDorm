@@ -1,7 +1,9 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireTenant();
+pushJobsIfDue($pdo); // ประกาศที่ตั้งเวลาไว้ และเตือนบิลใกล้ครบกำหนด ถ้าโฮสต์ไม่ได้ตั้ง cron
 updateLateFees($pdo);
 
 $stmt = $pdo->prepare("SELECT b.BranchName, b.Address, b.Phone FROM users u JOIN branches b ON u.BranchID = b.BranchID WHERE u.UserID = ?");
@@ -82,6 +84,7 @@ $newsTitle = $latestNews !== false ? htmlspecialchars(mb_strimwidth($latestNews,
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= titleCount($todoCount) ?>แดชบอร์ดผู้เช่า | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead(true) ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

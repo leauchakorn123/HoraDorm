@@ -2,6 +2,7 @@
 // ออกบิลทุกห้องในสาขาพร้อมกัน
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireAdmin();
 
 $branch = requireBranch($pdo, isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : null);
@@ -60,6 +61,9 @@ if ($posted) {
             $stmt = $pdo->prepare("INSERT INTO bills (BranchID, UserID, RoomNumber, BillMonth, IssueDate, DueDate, RoomRent, WaterUnit, WaterRate, ElectricUnit, ElectricRate, CommonFee, InternetFee, LateFeeRate, LateFeeDaily, TotalAmount, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Unpaid')");
             foreach ($bills as $bill) $stmt->execute($bill);
             $pdo->commit();
+            $messages = [];
+            foreach ($bills as $bill) $messages[$bill[1]] = ['บิลเดือน' . thaiMonth($month) . ' มาแล้ว', 'ยอด ' . baht($bill[15]) . ' บาท' . ($bill[5] ? ' ครบกำหนด ' . thaiDate($bill[5]) : ''), 'tenant_bills.php', 'bill'];
+            notifyEach($pdo, 'Tenant', $messages);
             $_SESSION['flash_success'] = 'ออกบิลเดือน' . thaiMonth($month) . ' แล้ว ' . count($bills) . ' ห้อง รวม ' . baht(array_sum(array_map(fn($bill) => $bill[15], $bills))) . ' บาท' . ($skipped ? " (ข้าม $skipped ห้องที่มีบิลแล้ว)" : '');
             redirect('dashboard.php'); // บันทึกแล้วปิดฟอร์ม
         } catch (Exception $e) {
@@ -80,6 +84,7 @@ $noMeter = count(array_filter($waiting, fn($r) => !$r['Readings']));
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ออกบิลทุกห้อง | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

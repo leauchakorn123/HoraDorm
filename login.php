@@ -20,13 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$userId]);
     $admin = $stmt->fetch();
 
+    $remember = !empty($_POST['remember']); // จำการเข้าสู่ระบบในเครื่องนี้
+
     if ($admin && password_verify($password, $admin['PasswordHash'])) {
-        session_regenerate_id(true);
-        $_SESSION['admin_id']     = $admin['AdminID'];
-        $_SESSION['admin_name']   = trim(($admin['Title'] ?? '') . ' ' . $admin['FirstName'] . ' ' . $admin['LastName']);
-        $_SESSION['admin_userid'] = $admin['UserID'];
-        $_SESSION['role']         = 'Admin';
-        unset($_SESSION['branch_id']);
+        startLogin('Admin', $admin, $remember);
         redirect('branches.php'); // เลือกหรือสร้างสาขาก่อนเข้าแดชบอร์ด
     }
 
@@ -43,12 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'บัญชีผู้ใช้นี้ถูกระงับการใช้งาน กรุณาติดต่อเจ้าของหอพัก';
         } else {
             // ถ้าเปิดใช้งานปกติ ให้ทำงานตามเดิม
-            session_regenerate_id(true);
-            $_SESSION['user_id']      = $user['UserID'];
-            $_SESSION['username']     = $user['Username'];
-            $_SESSION['display_name'] = $user['Username'];
-            $_SESSION['role']         = $user['Role'];
-            $_SESSION['admin_id']     = $user['AdminID'];
+            startLogin('Tenant', $user, $remember);
 
             if ($user['Role'] === 'Tenant') {
                 redirect('tenant_dashboard.php');
@@ -68,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เข้าสู่ระบบ | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body class="auth">
@@ -115,6 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <button type="button" class="toggle-pwd" onclick="togglePassword(this)">แสดง</button>
                     </div>
                 </div>
+
+                <label class="check-line remember-line"><input type="checkbox" name="remember" value="1" checked> จำการเข้าสู่ระบบในเครื่องนี้ 30 วัน</label>
 
                 <button type="submit" class="btn-submit">เข้าสู่ระบบ</button>
             </form>

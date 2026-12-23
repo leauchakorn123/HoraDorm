@@ -54,6 +54,7 @@ function blank($value, $hint, $width = 8, $attributes = '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>สัญญาเช่า <?= htmlspecialchars($tenant['Username']) ?> | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
     <script src="assets/pdf.js?v=<?= filemtime('assets/pdf.js') ?>"></script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,700;1,700&display=swap">

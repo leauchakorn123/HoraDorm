@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'ui.php';
+require_once 'push.php';
 requireTenant();
 
 $error = $_SESSION['flash_error'] ?? '';
@@ -19,6 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = saveRepair($pdo, $_SESSION['user_id']);
     if (!$error) {
         $_SESSION['flash_success'] = 'แจ้งซ่อมแล้ว รอหอพักรับเรื่อง';
+        $owner = tenantOwner($pdo, $_SESSION['user_id']);
+        if ($owner) notifyOwner($pdo, $owner['AdminID'], 'แจ้งซ่อมใหม่ ห้อง ' . $owner['Username'], (string)$_POST['category'] . ' · ' . preg_replace('/\s+/u', ' ', (string)$_POST['detail']), 'repair_requests.php?branch_id=' . $owner['BranchID'], 'repair');
         redirect('tenant_repairs.php');
     }
 }
@@ -34,6 +37,7 @@ $repairs = $stmt->fetchAll();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>แจ้งซ่อม | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
+    <?= pwaHead() ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

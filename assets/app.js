@@ -315,7 +315,10 @@
                         box.innerHTML = html;
                         if (top) box.querySelector('.scroll-box')?.scrollTo(0, top); // เลื่อนดูอยู่ ให้อยู่ที่เดิม
                     }
-                    if (fresh.title && fresh.title !== document.title) document.title = fresh.title;
+                    if (fresh.title && fresh.title !== document.title) {
+                        document.title = fresh.title;
+                        syncBadge();
+                    }
                 }
             } catch { /* เน็ตสะดุด ลองใหม่รอบหน้า */ }
             busy = false;
@@ -352,8 +355,94 @@
     });
     addEventListener('pageshow', () => sent.clear()); // กดย้อนกลับมาแก้แล้วส่งใหม่ได้
 
+    /* ---------- แอปบนหน้าจอโฮม: เลขบนไอคอน และแจ้งเตือนแบบ push ---------- */
+    // มือถือใช้ได้เมื่อเปิดเว็บผ่าน HTTPS (คอมใช้ localhost ทดสอบได้)
+    const pushMeta = document.querySelector('meta[name="hd-push"]');
+    const canPush = isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const store = { get: key => { try { return localStorage.getItem(key); } catch { return null; } }, set: (key, value) => { try { localStorage.setItem(key, value); } catch {} } };
+    if (isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+    // เลขบนไอคอน = ตัวเลขหน้าชื่อแท็บของหน้าแดชบอร์ด เช่น (3) แดชบอร์ดผู้เช่า
+    function syncBadge() {
+        if (!document.querySelector('meta[name="hd-badge"]') || !('setAppBadge' in navigator)) return;
+        const count = parseInt(document.title.match(/^\((\d+)\+?\)/)?.[1] || '0', 10);
+        (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
+    }
+
+    const keyBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const keyText = buffer => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+    // ขอที่อยู่รับแจ้งเตือนของเครื่องนี้ แล้วส่งให้เว็บ (ส่งใหม่เฉพาะตอนล็อกอินใหม่ เปลี่ยนรหัส หรือที่อยู่เปลี่ยน)
+    async function syncPush(force = false) {
+        const registration = await navigator.serviceWorker.ready;
+        let subscription = await registration.pushManager.getSubscription();
+        if (subscription && keyText(subscription.options.applicationServerKey || new ArrayBuffer(0)) !== pushMeta.content) {
+            await subscription.unsubscribe(); // กุญแจของเว็บเปลี่ยน ต้องขอใหม่
+            subscription = null;
+        }
+        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushMeta.content) });
+        const mark = pushMeta.dataset.sync + ' ' + subscription.endpoint;
+        if (!force && store.get('hd-push') === mark) return true;
+        const response = await fetch('push_subscribe.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-HD-Push': '1' }, body: JSON.stringify(subscription) });
+        const ok = response.ok && (await response.json().catch(() => ({}))).ok === true;
+        if (ok) store.set('hd-push', mark);
+        return ok;
+    }
+
+    // กล่องชวนเปิดแจ้งเตือน แสดงบนหน้าแดชบอร์ด ปิดไว้ได้ 7 วัน
+    function pushCard() {
+        const main = document.querySelector('meta[name="hd-badge"]') && document.querySelector('main, .container');
+        if (!pushMeta || !main || Date.now() - Number(store.get('hd-push-later') || 0) < 7 * 86400000) return;
+        const owner = pushMeta.dataset.role === 'owner';
+        let title, text, action = '';
+        if (canPush && Notification.permission === 'default') {
+            title = 'รับแจ้งเตือนบนเครื่องนี้';
+            text = owner ? 'สลิปใหม่ แจ้งซ่อม และลายเซ็นผู้เช่าจะเด้งเตือนทันที แม้ไม่ได้เปิดเว็บ' : 'บิลใหม่ ผลตรวจสลิป ประกาศ และบิลใกล้ครบกำหนดจะเด้งเตือนทันที แม้ไม่ได้เปิดเว็บ';
+            action = '<button type="button" class="btn-primary" data-push="on">เปิดการแจ้งเตือน</button>';
+        } else if (!canPush && isIos && isSecureContext && !standalone) {
+            title = 'ติดตั้งแอปเพื่อรับแจ้งเตือน';
+            text = 'แตะปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" จากนั้นเปิด HoraDorm จากไอคอนบนหน้าจอโฮม แล้วกดเปิดการแจ้งเตือน';
+        } else if (canPush && Notification.permission === 'denied') {
+            title = 'การแจ้งเตือนถูกปิดไว้';
+            text = 'ถ้าต้องการรับแจ้งเตือน ให้เปิดที่การตั้งค่าของเว็บนี้ในเบราว์เซอร์ หรือการตั้งค่าแจ้งเตือนของมือถือ';
+        } else return;
+        const card = document.createElement('section');
+        card.className = 'push-card';
+        card.setAttribute('aria-label', title);
+        card.innerHTML = '<div class="push-text"><strong></strong><p></p></div><div class="push-actions">' + action + '<button type="button" class="btn-secondary" data-push="later">ไว้ทีหลัง</button></div>';
+        card.querySelector('strong').textContent = title;
+        card.querySelector('p').textContent = text;
+        card.addEventListener('click', async event => {
+            const button = event.target.closest('[data-push]');
+            if (!button) return;
+            if (button.dataset.push === 'later') {
+                store.set('hd-push-later', Date.now());
+                return card.remove();
+            }
+            button.disabled = true;
+            const permission = await Notification.requestPermission();
+            let ok = false;
+            if (permission === 'granted') ok = await syncPush(true).catch(() => false);
+            card.querySelector('strong').textContent = ok ? 'เปิดการแจ้งเตือนแล้ว' : permission === 'denied' ? 'ไม่ได้อนุญาตการแจ้งเตือน' : 'เปิดการแจ้งเตือนไม่สำเร็จ';
+            card.querySelector('p').textContent = ok ? 'เรื่องใหม่จะเด้งเตือนที่เครื่องนี้' : permission === 'denied' ? 'เปิดได้ภายหลังที่การตั้งค่าของเบราว์เซอร์หรือมือถือ' : 'กรุณาลองใหม่อีกครั้ง';
+            card.querySelector('.push-actions').remove();
+            if (ok) setTimeout(() => card.remove(), 4000);
+        });
+        const after = [...main.children].filter(element => element.matches('.alert')).pop();
+        after ? after.after(card) : main.prepend(card);
+    }
+
+    function startApp() {
+        syncBadge();
+        if (pushMeta && canPush && Notification.permission === 'granted') syncPush().catch(() => {});
+        pushCard();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         addThemeToggle();
+        startApp();
         startLive();
         startSign();
         const paid = document.querySelector('[data-confetti]');
