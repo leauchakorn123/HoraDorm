@@ -39,7 +39,7 @@ $branches = $stmt->fetchAll();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= titleCount(array_sum(array_map($todoOf, array_column($users, 'UserID')))) ?>แดชบอร์ด | HoraDorm</title>
     <link rel="stylesheet" href="assets/app.css?v=<?= filemtime('assets/app.css') ?>">
-    <?= pwaHead() ?>
+    <?= pwaHead(false, true) ?>
     <script src="assets/app.js?v=<?= filemtime('assets/app.js') ?>"></script>
 </head>
 <body>

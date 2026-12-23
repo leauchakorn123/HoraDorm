@@ -457,7 +457,7 @@
 
     function pushPanel() {
         const nav = document.querySelector('.navbar .nav-links');
-        const main = document.querySelector('meta[name="hd-badge"]') && document.querySelector('main, .container');
+        const main = document.querySelector('meta[name="hd-push-panel"]') && document.querySelector('main, .container');
         if (!pushMeta || !nav || !main) return;
         const owner = pushMeta.dataset.role === 'owner';
         const button = document.createElement('button');
@@ -616,7 +616,7 @@
 
     function startApp() {
         syncBadge();
-        const panelPage = document.querySelector('meta[name="hd-badge"]');
+        const panelPage = document.querySelector('meta[name="hd-push-panel"]');
         // หน้าแรกตรวจเองผ่านปุ่มการแจ้งเตือน หน้าอื่นส่งที่อยู่ให้เงียบๆ ถ้าอนุญาตไว้แล้ว
         if (!panelPage && pushMeta?.content && canPush && Notification.permission === 'granted' && store.get('hd-push-off') !== '1') syncPush().catch(() => {});
         pushPanel();

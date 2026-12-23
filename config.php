@@ -160,7 +160,7 @@ if (!defined('NO_SESSION') && !isset($_SESSION['role']) && isset($_COOKIE[REMEMB
 
 // ไอคอนแอปบนหน้าจอโฮม และกุญแจรับแจ้งเตือนของเครื่องนี้ ใส่ใน <head> ทุกหน้า
 // $badgePage: หน้าที่ชื่อแท็บมีจำนวนเรื่องค้างทั้งหมด ใช้ตั้งเลขบนไอคอนแอป
-function pwaHead($badgePage = false) {
+function pwaHead($badgePage = false, $pushPanel = false) {
     $tags = [
         '<link rel="manifest" href="manifest.json">',
         '<meta name="theme-color" content="#6d28d9">',
@@ -182,6 +182,7 @@ function pwaHead($badgePage = false) {
         }
     }
     if ($badgePage) $tags[] = '<meta name="hd-badge">';
+    if ($badgePage || $pushPanel) $tags[] = '<meta name="hd-push-panel">'; // หน้าที่มีปุ่มการแจ้งเตือน
     return implode("\n    ", $tags);
 }
 
