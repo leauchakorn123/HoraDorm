@@ -1,6 +1,7 @@
 <?php
 // ลงทะเบียนหรือยกเลิกการรับแจ้งเตือนของเครื่องนี้ เรียกจาก app.js และ sw.js
 require 'config.php';
+require 'ui.php';
 require 'push.php';
 header('Content-Type: application/json; charset=utf-8');
 
@@ -28,6 +29,31 @@ if (strlen($endpoint) > 1000 || ($parts['scheme'] ?? '') !== 'https' || !preg_ma
     exit('{"ok":false}');
 }
 $hash = hash('sha256', $endpoint);
+
+// ปุ่มส่งทดสอบ: ส่งถึงเครื่องนี้เครื่องเดียว แล้วบอกผลว่าติดที่ไหน
+if (!empty($input['test'])) {
+    if (!function_exists('curl_multi_init') || !function_exists('openssl_pkey_derive')) exit('{"ok":false,"reason":"php"}');
+    if (time() - ($_SESSION['push_test_at'] ?? 0) < 10) {
+        http_response_code(429);
+        exit('{"ok":false,"reason":"wait"}');
+    }
+    $device = null;
+    foreach (pushDevices($pdo, $role, [$ownerId])[$ownerId] ?? [] as $row) if (hash_equals($row['EndpointHash'], $hash)) $device = $row;
+    if (!$device) exit('{"ok":false,"reason":"missing"}');
+    $_SESSION['push_test_at'] = time();
+    $home = $role === 'Admin' ? 'branches.php' : 'tenant_dashboard.php';
+    $code = sendPushes($pdo, [[$device, ['title' => 'ทดสอบการแจ้งเตือน', 'body' => 'ถ้าเห็นข้อความนี้ แปลว่าเครื่องนี้รับแจ้งเตือนจาก HoraDorm ได้แล้ว', 'url' => $home, 'tag' => 'hd-test',
+        'badge' => $role === 'Admin' ? ownerTodoCount($pdo, $ownerId) : tenantTodoCount($pdo, $ownerId)]]])[0] ?? null;
+    $reason = match (true) {
+        $code === null => 'config',
+        $code >= 200 && $code < 300 => '',
+        $code === 0 => 'network',
+        in_array($code, [404, 410], true) => 'expired',
+        in_array($code, [401, 403], true) => 'vapid',
+        default => 'service',
+    };
+    exit(json_encode(['ok' => $reason === '', 'reason' => $reason, 'code' => (int)$code]));
+}
 
 if (!empty($input['remove'])) {
     $pdo->prepare("DELETE FROM push_subscriptions WHERE EndpointHash = ? AND Role = ? AND OwnerID = ?")->execute([$hash, $role, $ownerId]);

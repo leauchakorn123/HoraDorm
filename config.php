@@ -178,6 +178,7 @@ function pwaHead($badgePage = false) {
             $tags[] = '<meta name="hd-push" content="' . $key . '" data-sync="' . $sync . '" data-role="' . (isAdmin() ? 'owner' : 'tenant') . '">';
         } catch (Throwable $e) {
             error_log('Push config: ' . $e->getMessage());
+            $tags[] = '<meta name="hd-push" content="" data-error="config" data-role="' . (isAdmin() ? 'owner' : 'tenant') . '">';
         }
     }
     if ($badgePage) $tags[] = '<meta name="hd-badge">';

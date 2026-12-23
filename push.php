@@ -60,12 +60,12 @@ function pushConfig() {
     if ($config !== null) return $config;
     $config = is_file(PUSH_CONFIG_FILE) ? require PUSH_CONFIG_FILE : null;
     $host = pushHost();
-    $save = false;
+    $save = $fresh = false;
     if (!is_array($config) || empty($config['private']) || empty($config['public'])) {
         $key = pushNewKey();
         $ec = openssl_pkey_get_details($key)['ec'];
         $config = ['private' => b64url(str_pad($ec['d'], 32, "\0", STR_PAD_LEFT)), 'public' => b64url(pushRawPublic($key)), 'subject' => 'mailto:noreply@horadorm.invalid'];
-        $save = true;
+        $save = $fresh = true;
     }
     if (isPublicHost($host) && ($config['subject'] ?? '') !== "https://$host") {
         $config['subject'] = "https://$host";
@@ -73,6 +73,11 @@ function pushConfig() {
     }
     if ($save && @file_put_contents(PUSH_CONFIG_FILE, "<?php\n// สร้างโดยระบบ (push.php) ห้ามแชร์ ถ้าลบไฟล์นี้ ทุกเครื่องต้องกดอนุญาตการแจ้งเตือนใหม่\nreturn " . var_export($config, true) . ";\n", LOCK_EX) === false) {
         error_log('Push: cannot write ' . PUSH_CONFIG_FILE);
+        // กุญแจใหม่ที่บันทึกไม่ได้ จะเปลี่ยนทุกครั้งที่เปิดหน้า เครื่องต้องลงทะเบียนใหม่ตลอดและส่งไม่ผ่าน จึงหยุดไว้ก่อน
+        if ($fresh) {
+            $config = null;
+            throw new RuntimeException('cannot write ' . basename(PUSH_CONFIG_FILE));
+        }
     }
     return $config;
 }
